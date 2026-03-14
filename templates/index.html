@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lyric Generator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f0f;
+      color: #e8e8e8;
+      min-height: 100vh;
+      display: flex;
+      gap: 0;
+    }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: 260px;
+      min-width: 260px;
+      background: #111;
+      border-right: 1px solid #1e1e1e;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      position: sticky;
+      top: 0;
+      overflow: hidden;
+    }
+
+    #sidebar-header {
+      padding: 14px 18px 0;
+      border-bottom: 1px solid #1e1e1e;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sidebar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    #sidebar-header span {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #555;
+    }
+
+    #clear-history {
+      background: none;
+      border: none;
+      color: #444;
+      font-size: 0.72rem;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: color 0.15s;
+    }
+
+    #clear-history:hover { color: #f87171; }
+
+    .sidebar-tabs {
+      display: flex;
+      gap: 0;
+    }
+
+    .sidebar-tab {
+      flex: 1;
+      padding: 7px 0;
+      text-align: center;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #444;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+      user-select: none;
+    }
+
+    .sidebar-tab:hover { color: #888; }
+    .sidebar-tab.active { color: #a78bfa; border-bottom-color: #a78bfa; }
+
+    #history-list {
+      overflow-y: auto;
+      flex: 1;
+      padding: 8px 0;
+    }
+
+    .history-item {
+      padding: 10px 14px 10px 18px;
+      cursor: pointer;
+      border-left: 2px solid transparent;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .history-item:hover { background: #181818; border-left-color: #a78bfa; }
+    .history-item.active { background: #181818; border-left-color: #a78bfa; }
+
+    .history-text { flex: 1; min-width: 0; }
+
+    .history-topic {
+      font-size: 0.85rem;
+      color: #ccc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-meta {
+      font-size: 0.7rem;
+      color: #444;
+      margin-top: 2px;
+    }
+
+    .star-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 0.95rem;
+      color: #333;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: all 0.15s;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+
+    .star-btn:hover { color: #fbbf24; }
+    .star-btn.starred { color: #fbbf24; }
+
+    #empty-history {
+      padding: 24px 18px;
+      font-size: 0.8rem;
+      color: #333;
+      text-align: center;
+    }
+
+    /* ── Main ── */
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 24px 60px;
+      overflow-y: auto;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+      background: linear-gradient(135deg, #a78bfa, #60a5fa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle { color: #555; font-size: 0.88rem; margin-bottom: 32px; }
+
+    form {
+      width: 100%;
+      max-width: 580px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: #666;
+      margin-bottom: 5px;
+      display: block;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 11px 14px;
+      background: #1a1a1a;
+      border: 1px solid #272727;
+      border-radius: 8px;
+      color: #e8e8e8;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus, select:focus { border-color: #7c3aed; }
+    input::placeholder { color: #383838; }
+    select option { background: #1a1a1a; }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    /* Topic row with random button */
+    .topic-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+
+    .topic-row > div { flex: 1; }
+
+    #random-btn {
+      padding: 11px 13px;
+      background: #1a1a1a;
+      border: 1px solid #272727;
+      border-radius: 8px;
+      color: #777;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+      margin-bottom: 0;
+    }
+
+    #random-btn:hover { border-color: #a78bfa; color: #a78bfa; }
+
+    /* Mood pills */
+    .mood-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mood-pill {
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid #272727;
+      background: #1a1a1a;
+      color: #666;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      user-select: none;
+    }
+
+    .mood-pill:hover { border-color: #555; color: #aaa; }
+
+    .mood-pill.selected {
+      border-color: #7c3aed;
+      background: #2d1b69;
+      color: #c4b5fd;
+    }
+
+    /* Buttons */
+    .btn-row { display: flex; gap: 10px; margin-top: 4px; }
+
+    #generate-btn {
+      flex: 1;
+      padding: 13px;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    #generate-btn:hover { opacity: 0.88; }
+    #generate-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    #regen-btn {
+      padding: 13px 16px;
+      background: #1a1a1a;
+      border: 1px solid #272727;
+      border-radius: 8px;
+      color: #888;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: none;
+    }
+
+    #regen-btn:hover { border-color: #a78bfa; color: #a78bfa; }
+    #regen-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Output */
+    #output-section { width: 100%; max-width: 580px; margin-top: 32px; }
+
+    #meta { font-size: 0.76rem; color: #444; margin-bottom: 12px; min-height: 1em; }
+
+    #lyrics {
+      background: #141414;
+      border: 1px solid #1e1e1e;
+      border-radius: 10px;
+      padding: 28px 32px;
+      font-family: 'Georgia', serif;
+      font-size: 1.05rem;
+      line-height: 1.9;
+      white-space: pre-wrap;
+      min-height: 60px;
+      color: #d0d0d0;
+    }
+
+    .section-label {
+      color: #a78bfa;
+      font-weight: 700;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      display: block;
+      margin-top: 1.6em;
+      margin-bottom: 0.2em;
+    }
+
+    .section-label:first-child { margin-top: 0; }
+
+    #action-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .action-btn {
+      padding: 8px 14px;
+      background: #1a1a1a;
+      border: 1px solid #272727;
+      border-radius: 6px;
+      color: #777;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: none;
+    }
+
+    .action-btn:hover { border-color: #a78bfa; color: #a78bfa; }
+
+    #fav-btn.favorited { border-color: #fbbf24; color: #fbbf24; }
+
+    #error {
+      color: #f87171;
+      font-size: 0.85rem;
+      margin-top: 10px;
+      display: none;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 13px; height: 13px;
+      border: 2px solid rgba(255,255,255,0.25);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 700px) {
+      #sidebar { display: none; }
+      .row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar: History -->
+  <aside id="sidebar">
+    <div id="sidebar-header">
+      <div class="sidebar-top">
+        <span>Songs</span>
+        <button id="clear-history" onclick="clearHistory()">Clear all</button>
+      </div>
+      <div class="sidebar-tabs">
+        <div class="sidebar-tab active" data-tab="all" onclick="switchTab(this)">All</div>
+        <div class="sidebar-tab" data-tab="favorites" onclick="switchTab(this)">&#x2605; Favorites</div>
+      </div>
+    </div>
+    <div id="history-list">
+      <div id="empty-history">No songs yet</div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div id="main">
+    <h1>Lyric Generator</h1>
+    <p class="subtitle">Powered by Claude</p>
+
+    <form id="form">
+
+      <!-- Topic + Random -->
+      <div>
+        <label for="topic">Topic *</label>
+        <div class="topic-row">
+          <div>
+            <input id="topic" type="text" placeholder="e.g. heartbreak in the rain" required />
+          </div>
+          <button type="button" id="random-btn" title="Random topic" onclick="randomTopic()">&#x1F3B2;</button>
+        </div>
+      </div>
+
+      <!-- Style + Genre -->
+      <div class="row">
+        <div>
+          <label for="style">Artist Style</label>
+          <input id="style" type="text" placeholder="e.g. Taylor Swift" />
+        </div>
+        <div>
+          <label for="genre">Genre</label>
+          <input id="genre" type="text" placeholder="e.g. hip-hop, country" />
+        </div>
+      </div>
+
+      <!-- Mood -->
+      <div>
+        <label>Mood</label>
+        <div class="mood-pills">
+          <span class="mood-pill" data-mood="dark" onclick="toggleMood(this)">Dark</span>
+          <span class="mood-pill" data-mood="uplifting" onclick="toggleMood(this)">Uplifting</span>
+          <span class="mood-pill" data-mood="melancholic" onclick="toggleMood(this)">Melancholic</span>
+          <span class="mood-pill" data-mood="aggressive" onclick="toggleMood(this)">Aggressive</span>
+          <span class="mood-pill" data-mood="romantic" onclick="toggleMood(this)">Romantic</span>
+          <span class="mood-pill" data-mood="nostalgic" onclick="toggleMood(this)">Nostalgic</span>
+        </div>
+      </div>
+
+      <!-- Structure -->
+      <div>
+        <label for="structure">Song Structure</label>
+        <select id="structure">
+          <option value="standard">Standard — Verse · Chorus · Verse · Chorus · Bridge · Chorus</option>
+          <option value="simple">Simple — Verse · Chorus · Verse · Chorus</option>
+          <option value="extended">Extended — V · C · V · C · V · C · Bridge · Chorus</option>
+        </select>
+      </div>
+
+      <!-- Buttons -->
+      <div class="btn-row">
+        <button type="submit" id="generate-btn">Generate Lyrics</button>
+        <button type="button" id="regen-btn" title="Regenerate with same settings">&#x21BA; Regenerate</button>
+      </div>
+
+    </form>
+
+    <!-- Output -->
+    <div id="output-section">
+      <div id="meta"></div>
+      <div id="lyrics"></div>
+      <div id="error"></div>
+      <div id="action-row">
+        <button class="action-btn" id="fav-btn" onclick="favoriteCurrent()">&#x2605; Favorite</button>
+        <button class="action-btn" id="copy-btn" onclick="copyLyrics()">Copy</button>
+        <button class="action-btn" id="download-btn" onclick="downloadLyrics()">Download .txt</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const RANDOM_TOPICS = [
+      "driving alone at 3am", "the last day of summer", "falling in love in a foreign city",
+      "watching your hometown change", "a text you never sent", "surviving winter in the north",
+      "your father's hands", "the night everything fell apart", "neon signs in the rain",
+      "leaving a job you loved", "the first snow of the year", "a childhood home demolished",
+      "unrequited love at a coffee shop", "being the last one awake", "running from yourself",
+      "the morning after a breakup", "an old photograph", "chasing something you can't name",
+      "a road trip with no destination", "learning to be alone", "the city after midnight",
+      "watching someone you love leave", "a song that reminds you of someone",
+    ];
+
+    let rawText = '';
+    let currentMood = '';
+    let lastParams = null;
+    let activeHistoryId = null;
+    let activeTab = 'all';
+
+    // ── Mood pills ──
+    function toggleMood(el) {
+      const pills = document.querySelectorAll('.mood-pill');
+      if (el.classList.contains('selected')) {
+        el.classList.remove('selected');
+        currentMood = '';
+      } else {
+        pills.forEach(p => p.classList.remove('selected'));
+        el.classList.add('selected');
+        currentMood = el.dataset.mood;
+      }
+    }
+
+    // ── Random topic ──
+    function randomTopic() {
+      const topic = RANDOM_TOPICS[Math.floor(Math.random() * RANDOM_TOPICS.length)];
+      document.getElementById('topic').value = topic;
+      document.getElementById('topic').focus();
+    }
+
+    // ── Form submit ──
+    document.getElementById('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const params = {
+        topic: document.getElementById('topic').value.trim(),
+        style: document.getElementById('style').value.trim(),
+        genre: document.getElementById('genre').value.trim(),
+        structure: document.getElementById('structure').value,
+        mood: currentMood,
+      };
+      if (!params.topic) return;
+      lastParams = params;
+      generate(params);
+    });
+
+    document.getElementById('regen-btn').addEventListener('click', () => {
+      if (lastParams) generate(lastParams);
+    });
+
+    // ── Generate ──
+    function generate(params) {
+      rawText = '';
+      document.getElementById('lyrics').innerHTML = '';
+      document.getElementById('error').style.display = 'none';
+      document.getElementById('fav-btn').style.display = 'none';
+      document.getElementById('fav-btn').classList.remove('favorited');
+      document.getElementById('fav-btn').textContent = '\u2605 Favorite';
+      document.getElementById('copy-btn').style.display = 'none';
+      document.getElementById('download-btn').style.display = 'none';
+
+      const genBtn = document.getElementById('generate-btn');
+      const regenBtn = document.getElementById('regen-btn');
+      genBtn.disabled = true;
+      regenBtn.disabled = true;
+      genBtn.innerHTML = '<span class="spinner"></span>Generating...';
+
+      const metaParts = [`Topic: ${params.topic}`];
+      if (params.style) metaParts.push(`Style: ${params.style}`);
+      if (params.genre) metaParts.push(`Genre: ${params.genre}`);
+      if (params.mood) metaParts.push(`Mood: ${params.mood}`);
+      document.getElementById('meta').textContent = metaParts.join('  \u00b7  ');
+
+      const qs = new URLSearchParams(params);
+      const es = new EventSource(`/generate?${qs}`);
+
+      es.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.error) {
+          document.getElementById('error').textContent = 'Error: ' + data.error;
+          document.getElementById('error').style.display = 'block';
+          es.close(); resetBtn(); return;
+        }
+        if (data.done) {
+          es.close(); resetBtn();
+          document.getElementById('fav-btn').style.display = 'inline-block';
+          document.getElementById('copy-btn').style.display = 'inline-block';
+          document.getElementById('download-btn').style.display = 'inline-block';
+          saveToHistory(params, rawText);
+          return;
+        }
+        rawText += data.text;
+        renderLyrics(rawText);
+      };
+
+      es.onerror = () => {
+        document.getElementById('error').textContent = 'Connection error.';
+        document.getElementById('error').style.display = 'block';
+        es.close(); resetBtn();
+      };
+    }
+
+    function resetBtn() {
+      const genBtn = document.getElementById('generate-btn');
+      const regenBtn = document.getElementById('regen-btn');
+      genBtn.disabled = false;
+      regenBtn.disabled = false;
+      genBtn.textContent = 'Generate Lyrics';
+      regenBtn.style.display = 'inline-block';
+    }
+
+    // ── Render lyrics ──
+    function renderLyrics(text) {
+      const parts = text.split(/(\[[^\]]+\])/g);
+      document.getElementById('lyrics').innerHTML = parts.map(part => {
+        if (/^\[[^\]]+\]$/.test(part)) {
+          return `<span class="section-label">${part}</span>`;
+        }
+        return part.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }).join('');
+    }
+
+    // ── Copy / Download ──
+    function copyLyrics() {
+      navigator.clipboard.writeText(rawText).then(() => {
+        const btn = document.getElementById('copy-btn');
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+      });
+    }
+
+    function downloadLyrics() {
+      const topic = (lastParams?.topic || 'lyrics').replace(/[^a-z0-9]/gi, '_').toLowerCase();
+      const blob = new Blob([rawText], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${topic}.txt`;
+      a.click();
+    }
+
+    // ── History (localStorage) ──
+    function loadHistory() {
+      return JSON.parse(localStorage.getItem('lyric_history') || '[]');
+    }
+
+    function saveHistory(history) {
+      localStorage.setItem('lyric_history', JSON.stringify(history));
+    }
+
+    function saveToHistory(params, lyrics) {
+      const history = loadHistory();
+      const id = Date.now().toString();
+      history.unshift({ id, params, lyrics, ts: Date.now(), favorited: false });
+      if (history.length > 30) history.pop();
+      saveHistory(history);
+      activeHistoryId = id;
+      renderHistory();
+    }
+
+    // ── Favorites ──
+    function switchTab(el) {
+      document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      activeTab = el.dataset.tab;
+      renderHistory();
+    }
+
+    function toggleFavorite(id, e) {
+      e.stopPropagation();
+      const history = loadHistory();
+      const item = history.find(h => h.id === id);
+      if (!item) return;
+      item.favorited = !item.favorited;
+      saveHistory(history);
+      // Sync fav-btn if this is the active song
+      if (id === activeHistoryId) updateFavBtn(item.favorited);
+      renderHistory();
+    }
+
+    function favoriteCurrent() {
+      if (!activeHistoryId) return;
+      const history = loadHistory();
+      const item = history.find(h => h.id === activeHistoryId);
+      if (!item) return;
+      item.favorited = !item.favorited;
+      saveHistory(history);
+      updateFavBtn(item.favorited);
+      renderHistory();
+    }
+
+    function updateFavBtn(favorited) {
+      const btn = document.getElementById('fav-btn');
+      btn.textContent = favorited ? '\u2605 Favorited' : '\u2605 Favorite';
+      btn.classList.toggle('favorited', favorited);
+    }
+
+    function renderHistory() {
+      const history = loadHistory();
+      const list = document.getElementById('history-list');
+      const empty = document.getElementById('empty-history');
+
+      const items = activeTab === 'favorites'
+        ? history.filter(h => h.favorited)
+        : history;
+
+      if (items.length === 0) {
+        list.innerHTML = '';
+        empty.textContent = activeTab === 'favorites' ? 'No favorites yet' : 'No songs yet';
+        empty.style.display = 'block';
+        list.appendChild(empty);
+        return;
+      }
+
+      empty.style.display = 'none';
+      list.innerHTML = '';
+
+      items.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'history-item' + (item.id === activeHistoryId ? ' active' : '');
+        el.dataset.id = item.id;
+
+        const metaParts = [];
+        if (item.params.style) metaParts.push(item.params.style);
+        if (item.params.genre) metaParts.push(item.params.genre);
+        if (item.params.mood) metaParts.push(item.params.mood);
+
+        el.innerHTML = `
+          <div class="history-text">
+            <div class="history-topic">${item.params.topic}</div>
+            <div class="history-meta">${metaParts.join(' · ') || 'No style'} &nbsp;·&nbsp; ${timeAgo(item.ts)}</div>
+          </div>
+          <button class="star-btn ${item.favorited ? 'starred' : ''}" title="${item.favorited ? 'Unfavorite' : 'Favorite'}">&#x2605;</button>
+        `;
+        el.querySelector('.star-btn').addEventListener('click', (e) => toggleFavorite(item.id, e));
+        el.addEventListener('click', () => loadFromHistory(item));
+        list.appendChild(el);
+      });
+    }
+
+    function loadFromHistory(item) {
+      activeHistoryId = item.id;
+      lastParams = item.params;
+      rawText = item.lyrics;
+
+      document.getElementById('topic').value = item.params.topic || '';
+      document.getElementById('style').value = item.params.style || '';
+      document.getElementById('genre').value = item.params.genre || '';
+      document.getElementById('structure').value = item.params.structure || 'standard';
+
+      document.querySelectorAll('.mood-pill').forEach(p => p.classList.remove('selected'));
+      currentMood = item.params.mood || '';
+      if (currentMood) {
+        const pill = document.querySelector(`.mood-pill[data-mood="${currentMood}"]`);
+        if (pill) pill.classList.add('selected');
+      }
+
+      const metaParts = [`Topic: ${item.params.topic}`];
+      if (item.params.style) metaParts.push(`Style: ${item.params.style}`);
+      if (item.params.genre) metaParts.push(`Genre: ${item.params.genre}`);
+      if (item.params.mood) metaParts.push(`Mood: ${item.params.mood}`);
+      document.getElementById('meta').textContent = metaParts.join('  ·  ');
+
+      renderLyrics(item.lyrics);
+      document.getElementById('error').style.display = 'none';
+      document.getElementById('fav-btn').style.display = 'inline-block';
+      document.getElementById('copy-btn').style.display = 'inline-block';
+      document.getElementById('download-btn').style.display = 'inline-block';
+      document.getElementById('regen-btn').style.display = 'inline-block';
+      updateFavBtn(item.favorited);
+      renderHistory();
+    }
+
+    function clearHistory() {
+      if (activeTab === 'favorites') {
+        // Only clear favorites
+        const history = loadHistory().map(h => ({ ...h, favorited: false }));
+        saveHistory(history);
+      } else {
+        localStorage.removeItem('lyric_history');
+      }
+      activeHistoryId = null;
+      renderHistory();
+    }
+
+    function timeAgo(ts) {
+      const secs = Math.floor((Date.now() - ts) / 1000);
+      if (secs < 60) return 'just now';
+      if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
+      if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
+      return `${Math.floor(secs / 86400)}d ago`;
+    }
+
+    // Init
+    renderHistory();
+  </script>
+</body>
+</html>
